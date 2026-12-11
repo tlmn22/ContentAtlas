@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/lib/public-data";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/supabase";
 import { getChannelInfo } from "@/lib/youtube";
@@ -33,6 +34,7 @@ export async function addChannel(formData: FormData) {
   if (error) redirect("/admin?error=" + encodeURIComponent(error.message));
 
   revalidatePath("/admin");
+  refreshCatalog();
   redirect("/admin?ok=" + encodeURIComponent(`«${info.title}» нэмэгдлээ`));
 }
 
@@ -40,12 +42,14 @@ export async function toggleChannel(id: string, isActive: boolean) {
   const db = getDb();
   await db.from("channels").update({ is_active: isActive }).eq("id", id);
   revalidatePath("/admin");
+  refreshCatalog();
 }
 
 export async function deleteChannel(id: string) {
   const db = getDb();
   await db.from("channels").delete().eq("id", id);
   revalidatePath("/admin");
+  refreshCatalog();
 }
 
 export async function addAdminUser(formData: FormData) {

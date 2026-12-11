@@ -2,13 +2,14 @@ import { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import MovieGrid from "@/components/MovieGrid";
-import { getChannelMovies, getChannelWithVideos } from "@/lib/queries";
+import { getChannelMovies, getChannelWithVideos } from "@/lib/public-data";
 
 interface Props {
   params: Promise<{ id: string }>;
 }
 
-export const dynamic = "force-dynamic";
+// Rebuilt in the background at most every 5 minutes (and on refreshCatalog).
+export const revalidate = 300;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;

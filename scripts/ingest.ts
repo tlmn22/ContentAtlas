@@ -5,6 +5,7 @@
  *   npm run ingest -- --rematch          - retry TMDB matching for unmatched videos
  *   npm run ingest -- --backfill-details - fill in runtime/imdb_id/budget/... for movies missing them
  *   npm run ingest -- --backfill-countries - fill in production_countries for movies missing it
+ *   npm run ingest -- --translate-overviews [N] - Mongolian overviews via Claude (N per table, default all)
  */
 import { config } from "dotenv";
 config({ path: ".env.local" });
@@ -16,6 +17,7 @@ import {
   rematchUnmatched,
   syncChannel,
 } from "../src/lib/ingest";
+import { translateMissingOverviews } from "../src/lib/translate";
 import { Channel } from "../src/lib/types";
 
 async function main() {
@@ -37,6 +39,16 @@ async function main() {
   if (arg === "--backfill-countries") {
     const { updated, total } = await backfillMovieCountries(db);
     console.log(`Улсын мэдээлэл нөхөлт: ${updated}/${total} кино шинэчлэгдлээ.`);
+    return;
+  }
+
+  if (arg === "--translate-overviews") {
+    // optional limit per table, e.g. `npm run ingest -- --translate-overviews 40` for a trial run
+    const limit = Number(process.argv[3]) || Infinity;
+    for (const table of ["movies", "tv_shows"] as const) {
+      const r = await translateMissingOverviews(db, table, { limit });
+      console.log(`${table}: ${r.translated} тайлбар монгол болгов, ${r.failed} алгассан.`);
+    }
     return;
   }
 

@@ -23,7 +23,11 @@ export default function Sidebar({
       <nav aria-label="Төрлөөр хайх">
         <h2 className="text-sm font-semibold text-muted">Төрөл</h2>
         <ul className="mt-3 flex flex-wrap gap-2 md:flex-col md:flex-nowrap md:gap-1">
-          {genres.map((g) => (
+          {genres
+            // empty genres (mostly TMDB's TV-only ones) would only lead to an empty page
+            .filter((g) => (counts[g.id] ?? 0) > 0)
+            .sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0))
+            .map((g) => (
             <li key={g.id} className="md:w-full">
               <Link
                 href={`/hailt?genre=${g.id}`}
@@ -42,6 +46,7 @@ export default function Sidebar({
         <ul className="mt-3 flex flex-wrap gap-2 md:flex-col md:flex-nowrap md:gap-1">
           {countries
             .filter((c) => (countryCounts[c.code] ?? 0) > 0)
+            .sort((a, b) => (countryCounts[b.code] ?? 0) - (countryCounts[a.code] ?? 0))
             .map((c) => (
               <li key={c.code} className="md:w-full">
                 <Link

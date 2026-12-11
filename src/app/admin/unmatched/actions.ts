@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/lib/public-data";
 import { ADMIN_SESSION_COOKIE, verifySessionToken } from "@/lib/admin-auth";
 import { ensureMovie, ensureTvShow } from "@/lib/matcher";
 import { getDb } from "@/lib/supabase";
@@ -51,6 +52,7 @@ export async function linkVideoInline(
   revalidatePath("/admin/unmatched");
   revalidatePath("/admin/movies");
   revalidatePath("/admin");
+  refreshCatalog();
   return { ok: true };
 }
 
@@ -75,6 +77,7 @@ export async function linkVideoToTvShowInline(
   revalidatePath("/admin/unmatched");
   revalidatePath("/admin/movies");
   revalidatePath("/admin");
+  refreshCatalog();
   return { ok: true };
 }
 
@@ -99,5 +102,6 @@ export async function deleteVideoInline(videoId: string): Promise<{ ok: boolean;
 
   revalidatePath("/admin/unmatched");
   revalidatePath("/admin");
+  refreshCatalog();
   return { ok: true };
 }

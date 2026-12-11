@@ -1,8 +1,9 @@
 import { Metadata } from "next";
 import MovieGrid from "@/components/MovieGrid";
-import { getAllTvShows } from "@/lib/queries";
+import { getAllTvShows } from "@/lib/public-data";
 
-export const dynamic = "force-dynamic";
+// Rebuilt in the background at most every 5 minutes (and on refreshCatalog).
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Бүх ТВ цуврал",

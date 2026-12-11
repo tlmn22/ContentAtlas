@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/lib/public-data";
 import { getDb } from "@/lib/supabase";
 
 /** Sends a wrongly-matched video (movie or TV show) back to the unmatched queue. */
@@ -16,6 +17,7 @@ export async function unlinkVideo(videoId: string): Promise<{ ok: boolean; error
   revalidatePath("/admin/tv-shows");
   revalidatePath("/admin/unmatched");
   revalidatePath("/admin");
+  refreshCatalog();
   return { ok: true };
 }
 
@@ -35,6 +37,7 @@ export async function deleteMovie(movieId: number): Promise<{ ok: boolean; error
   revalidatePath("/admin/movies");
   revalidatePath("/admin/unmatched");
   revalidatePath("/admin");
+  refreshCatalog();
   revalidatePath("/kino");
   revalidatePath("/");
   return { ok: true };
@@ -67,6 +70,7 @@ export async function updateMoviePoster(
   revalidatePath("/admin/movies");
   revalidatePath("/admin/top-views");
   revalidatePath("/admin");
+  refreshCatalog();
   revalidatePath("/kino");
   revalidatePath("/");
   if (data?.slug) revalidatePath(`/kino/${data.slug}`);
@@ -89,6 +93,7 @@ export async function deleteTvShow(tvShowId: number): Promise<{ ok: boolean; err
   revalidatePath("/admin/tv-shows");
   revalidatePath("/admin/unmatched");
   revalidatePath("/admin");
+  refreshCatalog();
   revalidatePath("/tv");
   revalidatePath("/");
   return { ok: true };
