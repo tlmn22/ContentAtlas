@@ -12,11 +12,33 @@ export async function proxy(req: NextRequest) {
     });
   }
 
-  const cookie = req.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-  const session = await verifySessionToken(cookie);
-  if (session) return NextResponse.next();
+  // A browser can hold several admin_session cookies (e.g. a stale one with a
+  // different path); req.cookies.get() keeps only one of them, which may be the
+  // stale one. Accept the request if any of them verifies.
+  const tokens = sessionCookieValues(req.headers.get("cookie"));
+  for (const token of tokens) {
+    if (await verifySessionToken(token)) return NextResponse.next();
+  }
 
-  return NextResponse.redirect(new URL("/admin/login", req.url));
+  const loginUrl = new URL("/admin/login", req.url);
+  if (process.env.NODE_ENV !== "production") {
+    loginUrl.searchParams.set(
+      "error",
+      tokens.length
+        ? `[dev] ${req.nextUrl.pathname}: ${tokens.length} admin_session cookie ирсэн ч хүчингүй (хугацаа дууссан эсвэл ADMIN_SESSION_SECRET өөрчлөгдсөн)`
+        : `[dev] ${req.nextUrl.pathname}: admin_session cookie ирээгүй`
+    );
+  }
+  return NextResponse.redirect(loginUrl);
+}
+
+function sessionCookieValues(header: string | null): string[] {
+  if (!header) return [];
+  return header
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith(`${ADMIN_SESSION_COOKIE}=`))
+    .map((part) => decodeURIComponent(part.slice(ADMIN_SESSION_COOKIE.length + 1)));
 }
 
 export const config = {
