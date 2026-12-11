@@ -1,9 +1,10 @@
 import { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { getActiveChannels } from "@/lib/queries";
+import { getActiveChannels } from "@/lib/public-data";
 
-export const dynamic = "force-dynamic";
+// Rebuilt in the background at most every 5 minutes (and on refreshCatalog).
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Сувгууд",

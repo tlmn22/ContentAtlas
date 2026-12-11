@@ -1,19 +1,23 @@
 import MovieCard from "./MovieCard";
+import ScrollRow from "./ScrollRow";
 import { MovieCardData } from "@/lib/queries";
 
 /** Horizontally scrollable poster row (home page sections). */
 export default function MovieRow({
   movies,
   hrefPrefix = "/kino",
+  priority = false,
 }: {
   movies: MovieCardData[];
   hrefPrefix?: string;
+  /** Eager-load the first posters (rows visible without scrolling). */
+  priority?: boolean;
 }) {
   return (
-    <div className="scroll-row -mx-4 flex gap-4 overflow-x-auto px-4 pb-2">
-      {movies.map((m) => (
-        <MovieCard key={m.id} movie={m} hrefPrefix={hrefPrefix} />
+    <ScrollRow>
+      {movies.map((m, i) => (
+        <MovieCard key={m.id} movie={m} hrefPrefix={hrefPrefix} priority={priority && i < 6} />
       ))}
-    </div>
+    </ScrollRow>
   );
 }

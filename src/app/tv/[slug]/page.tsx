@@ -3,8 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatDate, formatDuration, formatViews } from "@/lib/format";
-import { getTvShowBySlug } from "@/lib/queries";
-import { posterUrl } from "@/lib/tmdb";
+import { getTvShowBySlug } from "@/lib/public-data";
+import { backdropUrl, posterUrl } from "@/lib/tmdb";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -70,12 +70,19 @@ export default async function TvShowPage({ params, searchParams }: Props) {
   };
 
   return (
-    <div className="mt-8">
+    <div className="relative pt-8">
+      {show.backdrop_path && (
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[34rem] w-screen -translate-x-1/2 overflow-hidden">
+          <Image src={backdropUrl(show.backdrop_path)!} alt="" fill priority sizes="100vw" className="object-cover object-top opacity-30" />
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/20" />
+          <div className="absolute inset-0 bg-gradient-to-r from-background/80 via-transparent to-background/80" />
+        </div>
+      )}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <div className="flex flex-col gap-8 md:flex-row">
         <div className="mx-auto w-48 shrink-0 md:mx-0 md:w-56">
-          <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface ring-1 ring-white/10">
+          <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface shadow-2xl shadow-black/60 ring-1 ring-white/10">
             {posterUrl(show.poster_path, "w500") ? (
               <Image
                 src={posterUrl(show.poster_path, "w500")!}
@@ -134,7 +141,7 @@ export default async function TvShowPage({ params, searchParams }: Props) {
       </div>
 
       {activeVideo ? (
-        <div className="mt-10">
+        <div id="player" className="mt-10 scroll-mt-20">
           <div className="aspect-video w-full overflow-hidden rounded-xl bg-black ring-1 ring-white/10">
             <iframe
               key={activeVideo.id}
@@ -179,7 +186,7 @@ export default async function TvShowPage({ params, searchParams }: Props) {
           <h2 className="mb-4 text-lg font-bold">Бүх тайлбар бичлэгүүд ({show.videos.length})</h2>
 
           <Link
-            href={`/tv/${show.slug}?v=${topVideo.id}`}
+            href={`/tv/${show.slug}?v=${topVideo.id}#player`}
             className={`flex flex-col gap-3 rounded-lg p-3 ring-1 transition sm:flex-row ${
               topVideo.id === activeVideo?.id
                 ? "bg-surface ring-accent/60"
@@ -221,7 +228,7 @@ export default async function TvShowPage({ params, searchParams }: Props) {
                 return (
                   <Link
                     key={video.id}
-                    href={`/tv/${show.slug}?v=${video.id}`}
+                    href={`/tv/${show.slug}?v=${video.id}#player`}
                     className={`flex gap-3 rounded-lg p-2 ring-1 transition ${
                       active
                         ? "bg-surface ring-accent/60"

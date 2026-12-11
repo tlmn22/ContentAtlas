@@ -1,8 +1,9 @@
 import { Metadata } from "next";
 import MovieTable from "@/components/MovieTable";
-import { getAllMoviesForTable } from "@/lib/queries";
+import { getAllMoviesForTable } from "@/lib/public-data";
 
-export const dynamic = "force-dynamic";
+// Rebuilt in the background at most every 5 minutes (and on refreshCatalog).
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Бүх кино",

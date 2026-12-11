@@ -145,18 +145,100 @@ export async function getPopularMovies(limit = 12): Promise<MovieCardData[]> {
   return attachChannels(movies);
 }
 
-/** Highest-rated movies (TMDB score) that have at least one available video. */
-export async function getTopRatedMovies(limit = 12): Promise<MovieCardData[]> {
+/** Votes a TMDB score needs before it counts as "top rated" (a 10.0 from 3 votes means nothing). */
+export const TOP_RATED_MIN_VOTES = 200;
+
+/** Highest-rated movies (TMDB score, enough votes) that have at least one available video. */
+export async function getTopRatedMovies(limit = 12, minVotes = TOP_RATED_MIN_VOTES): Promise<MovieCardData[]> {
   const db = getDb();
   const { data, error } = await db
     .from("movies")
     .select(`${MOVIE_CARD_COLS}, videos!inner(id)`)
     .eq("videos.is_available", true)
     .not("vote_average", "is", null)
+    .gte("vote_count", minVotes)
     .order("vote_average", { ascending: false })
     .limit(limit);
   if (error) throw error;
   return attachChannels((data ?? []) as unknown as Omit<MovieCardData, "channels">[]);
+}
+
+export type FeaturedMovie = MovieCardData & {
+  backdrop_path: string;
+  overview_mn: string | null;
+  tagline: string | null;
+  video: { channel: string; views: number | null };
+};
+
+/**
+ * Home-page hero: the most-viewed recaps published recently, one slide per
+ * movie, only movies with a backdrop image. Falls back to all-time most viewed
+ * when the recent window is too thin.
+ */
+export async function getFeaturedMovies(limit = 5, days = 30): Promise<FeaturedMovie[]> {
+  const db = getDb();
+  const pick = async (since: string | null) => {
+    let query = db
+      .from("videos")
+      .select(
+        `view_count, channels(title), movies(${MOVIE_CARD_COLS}, backdrop_path, overview_mn, tagline)`
+      )
+      .eq("is_available", true)
+      .not("movie_id", "is", null)
+      .order("view_count", { ascending: false, nullsFirst: false })
+      .limit(limit * 6);
+    if (since) query = query.gte("published_at", since);
+    const { data, error } = await query;
+    if (error) throw error;
+
+    const seen = new Set<number>();
+    const out: Omit<FeaturedMovie, "channels">[] = [];
+    for (const row of data ?? []) {
+      const movie = row.movies as unknown as Omit<FeaturedMovie, "channels" | "video"> | null;
+      const channel = row.channels as unknown as { title: string } | null;
+      if (!movie?.backdrop_path || seen.has(movie.id)) continue;
+      seen.add(movie.id);
+      out.push({ ...movie, video: { channel: channel?.title ?? "", views: row.view_count } });
+      if (out.length >= limit) break;
+    }
+    return out;
+  };
+
+  let movies = await pick(new Date(Date.now() - days * 86400_000).toISOString());
+  if (movies.length < 3) movies = await pick(null);
+  return attachChannels(movies);
+}
+
+/** Movies sharing the most genres with the given one (detail page "similar" row). */
+export async function getRelatedMovies(movieId: number, genreIds: number[], limit = 15): Promise<MovieCardData[]> {
+  if (genreIds.length === 0) return [];
+  const db = getDb();
+  const { data, error } = await db
+    .from("movies")
+    .select(`${MOVIE_CARD_COLS}, vote_count, movie_genres!inner(genre_id), videos!inner(id)`)
+    .in("movie_genres.genre_id", genreIds)
+    .eq("videos.is_available", true)
+    .neq("id", movieId)
+    .order("vote_count", { ascending: false, nullsFirst: false })
+    .limit(120);
+  if (error) throw error;
+
+  type Row = Omit<MovieCardData, "channels"> & { vote_count: number | null; movie_genres: { genre_id: number }[] };
+  const ranked = ((data ?? []) as unknown as Row[])
+    .map((m) => ({ m, shared: new Set(m.movie_genres.map((g) => g.genre_id)).size }))
+    // most shared genres first; vote_count order from the query breaks ties
+    .sort((a, b) => b.shared - a.shared)
+    .slice(0, limit)
+    .map(({ m }) => ({
+      id: m.id,
+      slug: m.slug,
+      title: m.title,
+      title_mn: m.title_mn,
+      year: m.year,
+      poster_path: m.poster_path,
+      vote_average: m.vote_average,
+    }));
+  return attachChannels(ranked);
 }
 
 /** Movies in a genre that have at least one available video. */
@@ -603,9 +685,17 @@ export interface MovieSearchParams {
   year?: number;
   countryCode?: string;
   limit?: number;
+  /** views (default) | rating (enough votes, best TMDB score) | new (latest recaps) */
+  sort?: "views" | "rating" | "new";
 }
 
 export async function searchMovies(params: MovieSearchParams): Promise<MovieCardData[]> {
+  const noFilters = !params.q && !params.genreId && !params.year && !params.countryCode;
+  if (noFilters && params.sort === "new") return getLatestMovies(params.limit ?? 60);
+  if (noFilters && params.sort === "rating") return getTopRatedMovies(params.limit ?? 60);
+  // No filters: the 500-row candidate set below would be arbitrary, so rank from videos directly.
+  if (noFilters) return attachTopViews(await getPopularMovies(params.limit ?? 60));
+
   const db = getDb();
   let query = db
     .from("movies")
@@ -632,6 +722,7 @@ export async function searchMovies(params: MovieSearchParams): Promise<MovieCard
 
   const withChannels = await attachChannels((data ?? []) as unknown as Omit<MovieCardData, "channels">[]);
   const withViews = await attachTopViews(withChannels);
-  withViews.sort((a, b) => (b.topViews ?? 0) - (a.topViews ?? 0));
+  if (params.sort === "rating") withViews.sort((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0));
+  else withViews.sort((a, b) => (b.topViews ?? 0) - (a.topViews ?? 0));
   return withViews.slice(0, params.limit ?? 60);
 }
