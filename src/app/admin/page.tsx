@@ -98,6 +98,9 @@ export default async function AdminPage({ searchParams }: Props) {
         <Link href="/admin/top-views" className="text-sm text-accent hover:underline">
           Бүх кино — хамгийн их үзэлттэйгээр →
         </Link>
+        <Link href="/admin/social" className="text-sm text-accent hover:underline">
+          Facebook постын ноорог (текст + зураг) →
+        </Link>
       </div>
 
       <h2 className="mt-10 text-lg font-bold">Манай сайтаас хамгийн их тоглогдсон 10 кино</h2>
